@@ -70,8 +70,8 @@ Viés conhecido: analistas sell-side no Brasil concentram recomendações de com
 | Método | Fórmula | Melhor uso |
 |---|---|---|
 | Graham Number | √(22,5 × LPA × VPA) | industriais, utilities (LPA mediano de 3 anos) |
-| Graham Growth | LPA × (8,5 + 2g) × 4,4 / Y | crescimento moderado |
-| DDM / Gordon | D₁ / (r − g) | bancos, seguradoras, alto payout |
+| Graham Growth | LPA × (8,5 + 2g) × 4,4 / Y — **g e Y em pontos percentuais** | crescimento moderado |
+| DDM / Gordon | D₁ / (r − g), com D₁ = D₀(1+g) | bancos, seguradoras, alto payout |
 | DCF 3 cenários | Σ FCF/(1+WACC)^t + valor terminal | industrial, consumo, saúde, tech |
 | P/L normalizado | LPA_normal × mediana do setor | maioria das ações |
 | EV/EBITDA pares | (EBITDA × múltiplo) − dívida líquida | não-financeiras |

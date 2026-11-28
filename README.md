@@ -14,7 +14,9 @@ App **open-source** para avaliar ações da B3 com múltiplos métodos de preço
 - **Diagnóstico de relatórios**: leitura de DFP/ITR e earnings release para detectar contradições como "receita cresceu, mas inadimplência e custo de crédito pioraram".
 - **Veredito explicável**: score 0–100 com o motivo da recomendação e o que observar no próximo trimestre.
 
-A especificação completa está em [`docs/value-radar.md`](docs/value-radar.md).
+A especificação completa está em [`docs/value-radar.md`](docs/value-radar.md). A auditoria com quatro agentes (fórmulas, casas de análise, índices/macro e leitura de relatórios) está em [`docs/pesquisa-agentes.md`](docs/pesquisa-agentes.md).
+
+O esboço da interface já inclui calculadoras de preço justo (Graham, Gordon, Graham Growth, P/L, P/VPA e consenso), DCF com cenários, consenso de analistas com mediana/dispersão e custo de capital (β, ERP Brasil e WACC).
 
 ## Status
 
