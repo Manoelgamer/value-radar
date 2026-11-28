@@ -167,6 +167,32 @@
         <div class="field"><label>Alíquota de IR (%)</label><input id="mTax" type="number" value="34" step="1"></div>
       </div>
       <div id="macroInfo"></div>
+
+      <div style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px">
+        <h2>Diagnóstico do relatório — bancos</h2>
+        <p class="sub">Preencha os indicadores do trimestre e do anterior. O app cruza crescimento com qualidade de crédito e capital.</p>
+        <div class="fields">
+          <div class="field"><label>Crescimento da receita (%)</label><input id="rRevenue" type="number" value="2.2" step="0.1"></div>
+          <div class="field"><label>Crescimento da carteira (%)</label><input id="rLoan" type="number" value="2.2" step="0.1"></div>
+          <div class="field"><label>NPL &gt;90d atual (%)</label><input id="rNpl" type="number" value="6.08" step="0.01"></div>
+          <div class="field"><label>NPL &gt;90d anterior (%)</label><input id="rNplPrev" type="number" value="4.51" step="0.01"></div>
+          <div class="field"><label>Cobertura atual (%)</label><input id="rCov" type="number" value="138" step="1"></div>
+          <div class="field"><label>Cobertura anterior (%)</label><input id="rCovPrev" type="number" value="148" step="1"></div>
+          <div class="field"><label>Custo de crédito (%)</label><input id="rCost" type="number" value="7.14" step="0.1"></div>
+          <div class="field"><label>NIM reportado (%)</label><input id="rNim" type="number" value="8.8" step="0.1"></div>
+          <div class="field"><label>NIM pós-risco (%)</label><input id="rNimRisk" type="number" value="5.2" step="0.1"></div>
+          <div class="field"><label>CET1 atual (%)</label><input id="rCet1" type="number" value="10.80" step="0.01"></div>
+          <div class="field"><label>CET1 anterior (%)</label><input id="rCet1Prev" type="number" value="11.16" step="0.01"></div>
+          <div class="field"><label>Resultado antes do imposto (R$ mi)</label><input id="rPretax" type="number" value="-832" step="1"></div>
+          <div class="field"><label>Lucro líquido (R$ mi)</label><input id="rNet" type="number" value="1270" step="1"></div>
+          <div class="field" style="display:flex;align-items:flex-end;gap:8px">
+            <label style="margin:0"><input id="rGuidance" type="checkbox" checked>Guidance cortado</label>
+            <label style="margin:0"><input id="rRestruct" type="checkbox" checked>Em reestruturação</label>
+          </div>
+        </div>
+        <button class="btn primary" id="runDiagnosis">Analisar relatório</button>
+        <div id="diagnosisOut"></div>
+      </div>
     </section>
   </div>
 
@@ -303,8 +329,40 @@ $('#addTarget').onclick=()=>{
   $('#newHouse').value='';$('#newTarget').value='';
   renderTargets();
 };
+function diagnoseReport(){
+  const v=id=>num(id), npl=v('rNpl'), nplPrev=v('rNplPrev');
+  const dnpl=npl-nplPrev, cov=v('rCov'), covPrev=v('rCovPrev'), dcov=cov-covPrev;
+  const cet1=v('rCet1'), cet1Prev=v('rCet1Prev'), dcet1=cet1-cet1Prev;
+  const rev=v('rRevenue'), loan=v('rLoan'), cost=v('rCost'), nim=v('rNim'), nimRisk=v('rNimRisk');
+  const pretax=v('rPretax'), net=v('rNet');
+  const guidance=$('#rGuidance').checked, restruct=$('#rRestruct').checked;
+  const s=[];
+  const add=(label,detail,sev,pts)=>s.push({label,detail,sev,pts});
+  if(dnpl>.5) add('Inadimplência piorando',`NPL >90d subiu ${dnpl.toFixed(2)} p.p. (${nplPrev}% → ${npl}%).`,'critical',-15);
+  if(dcov<0&&dnpl>0) add('Colchão de provisões encolhendo',`Cobertura caiu ${Math.abs(dcov).toFixed(0)} p.p. (${covPrev}% → ${cov}%) com NPL em alta.`,'critical',-12);
+  if((rev>0||loan>0)&&dnpl>.5) add('Crescimento comprado a risco de crédito','Receita/carteira cresceram, mas a qualidade piorou.','critical',-15);
+  if(nimRisk>0&&nimRisk<nim) add('NIM pós-risco abaixo do reportado',`Reportado ${nim}% · ajustado ${nimRisk}%.`,'warning',-8);
+  if(cost>nim*.6&&nim>0) add('Custo de crédito consome a margem',`Custo ${cost}% vs. NIM ${nim}%.`,'critical',-12);
+  if(dcet1<-.3) add('Capital regulatório sob pressão',`CET1 recuou ${Math.abs(dcet1).toFixed(2)} p.p. (${cet1Prev}% → ${cet1}%).`,'warning',-10);
+  if(guidance) add('Guidance revisado para baixo','Administração reduziu projeções.','warning',-10);
+  if(pretax<0&&net>0) add('Lucro dependente de imposto/ganho não operacional','Pré-imposto negativo, lucro líquido positivo.','critical',-15);
+  if(restruct) add('Reestruturação em andamento','Exigir explicação coerente dos números.','info',0);
+  if(dnpl<-.2&&dcov>0) add('Qualidade da carteira melhorou','NPL caiu e cobertura subiu.','info',8);
+  if(dcet1>.2) add('Capital regulatório fortalecido',`CET1 subiu ${dcet1.toFixed(2)} p.p.`,'info',5);
+  const hasCritical=s.some(x=>x.sev==='critical');
+  if(rev>0&&!hasCritical) add('Crescimento sem sinais críticos','Receita cresceu sem deterioração relevante.','info',5);
+  const score=Math.max(0,Math.min(100,50+s.reduce((a,x)=>a+x.pts,0)));
+  const verdict=score>=65?'bom':(score>=45?'atenção':'ruim');
+  const improved=s.filter(x=>x.pts>0).map(x=>x.label), worsened=s.filter(x=>x.pts<0).map(x=>x.label);
+  $('#diagnosisOut').innerHTML=`<div class="result"><div class="lbl">Saúde do relatório</div>
+    <div class="big ${verdict==='ruim'?'down':verdict==='bom'?'up':'warn'}">${score}/100 · ${verdict}</div>
+    <div class="status">${worsened.length?worsened.length+' sinal(is) de piora': 'Sem sinais críticos'}</div></div>
+    <div class="methods">${s.map(x=>`<div class="row"><span class="${x.sev==='critical'?'down':x.sev==='warning'?'warn':'up'}">${x.label}</span><b>${x.detail}</b></div>`).join('')}</div>
+    <p class="note"><b>Melhorou:</b> ${improved.join(', ')||'nada relevante'}. <b>Observar:</b> cobertura, NPL inicial, CET1 e novas revisões de guidance.</p>`;
+}
+$('#runDiagnosis').onclick=diagnoseReport;
 $('#newDate').value=new Date().toISOString().slice(0,10);
-renderTargets(); calcGordon(); calcDcf(); calcMacro(); calcFair();
+renderTargets(); calcGordon(); calcDcf(); calcMacro(); calcFair(); diagnoseReport();
 </script>
 </body>
 </html>

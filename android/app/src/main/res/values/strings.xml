@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Value Radar</string>
+    <string name="diagnostic_hint">Diagnóstico do relatório</string>
+</resources>

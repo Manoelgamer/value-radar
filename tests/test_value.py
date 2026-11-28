@@ -7,6 +7,7 @@ from datetime import date
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))
 
 import consensus  # noqa: E402
+import diagnostics  # noqa: E402
 import valuation  # noqa: E402
 
 
@@ -45,6 +46,31 @@ class ValueTests(unittest.TestCase):
         self.assertEqual(result["houses"], ["btg", "xp", "itaú"])
         self.assertEqual(result["label"], "opiniões divergentes")  # CV alto por causa do alvo 120
         self.assertAlmostEqual(result["upsidePct"], round((45 / 38 - 1) * 100, 2))
+
+    def test_diagnostico_banco_com_qualidade_piorando(self):
+        current = {
+            "revenueGrowth": 2.2, "loanGrowth": 2.2,
+            "npl90": 6.08, "coverage": 138,
+            "costOfCredit": 7.14, "nimReported": 8.8, "nimRiskAdjusted": 5.2,
+            "cet1": 10.80, "guidanceCut": True, "restructuring": True,
+            "pretaxProfit": -832, "netProfit": 1270,
+        }
+        previous = {"npl90": 4.51, "coverage": 148, "cet1": 11.16}
+        result = diagnostics.diagnose("banco", current, previous)
+        labels = [s["label"] for s in result["signals"]]
+        self.assertIn("Inadimplência piorando", labels)
+        self.assertIn("Colchão de provisões encolhendo", labels)
+        self.assertIn("Crescimento comprado a risco de crédito", labels)
+        self.assertIn("Lucro dependente de imposto/ganho não operacional", labels)
+        self.assertEqual(result["verdict"], "ruim")
+        self.assertTrue(any("cobertura" in item.lower() for item in result["summary"]["observar"]))
+
+    def test_diagnostico_banco_saudavel(self):
+        current = {"revenueGrowth": 6, "npl90": 3.0, "coverage": 190, "cet1": 12.5}
+        previous = {"npl90": 3.3, "coverage": 175, "cet1": 12.2}
+        result = diagnostics.diagnose("banco", current, previous)
+        self.assertEqual(result["verdict"], "bom")
+        self.assertTrue(result["summary"]["melhorou"])
 
     def test_consenso_quando_casas_convergem(self):
         today = date(2026, 11, 25)

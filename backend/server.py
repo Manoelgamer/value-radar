@@ -5,6 +5,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import consensus
+import diagnostics
 import valuation
 
 PORT = int(os.environ.get("PORT", "8766"))
@@ -51,17 +52,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
-        if parsed.path != "/api/consensus":
+        if parsed.path not in ("/api/consensus", "/api/diagnostics"):
             return self._json({"error": "endpoint não encontrado"}, 404)
         try:
             length = int(self.headers.get("Content-Length", 0))
             payload = json.loads(self.rfile.read(length) or b"{}")
-            result = consensus.aggregate(
-                payload.get("targets") or [],
-                payload.get("price") or 0,
+            if parsed.path == "/api/consensus":
+                result = consensus.aggregate(
+                    payload.get("targets") or [],
+                    payload.get("price") or 0,
+                )
+                if not result:
+                    return self._json({"error": "nenhum alvo válido"}, 400)
+                return self._json(result)
+            result = diagnostics.diagnose(
+                payload.get("companyType", "empresa"),
+                payload.get("current") or {},
+                payload.get("previous") or {},
             )
-            if not result:
-                return self._json({"error": "nenhum alvo válido"}, 400)
             return self._json(result)
         except Exception as exc:  # noqa: BLE001
             return self._json({"error": str(exc)}, 400)

@@ -40,6 +40,16 @@ Testes:
 python3 -m unittest discover -s tests -v
 ```
 
+## APK Android (scaffold)
+
+O diretório `android/` contém um projeto Android com:
+
+- **Kotlin**: `MainActivity.kt` (WebView que abre o app embarcado em `assets/index.html`) e `ValuationEngine.kt` (Graham, Gordon e faixa de valor)
+- **Java**: `ReportDiagnostics.java` (regras de diagnóstico de bancos)
+- Gradle Kotlin DSL (`settings.gradle.kts`, `build.gradle.kts`), manifesto, tema e layout
+
+Para gerar o APK, abra `android/` no **Android Studio** (ou use `./gradlew assembleDebug` com Gradle/SDK instalados) e execute `assembleDebug`. O scaffold **não foi compilado neste ambiente** (sem Android SDK/Gradle), mas está pronto para build.
+
 ## Licença
 
 MIT — veja [LICENSE](LICENSE).

@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f1117">
+<meta name="description" content="Value Radar — preço justo, consenso de analistas e diagnóstico de relatórios para ações da B3.">
+<title>Value Radar — valuation e consenso de analistas</title>
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a22; --panel-2:#1d212b; --line:#2a2f3b;
+    --text:#f4f6fa; --muted:#9299a8; --green:#0fe07f; --red:#ff5d6c; --amber:#f5a623; --blue:#4da3ff;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  a{color:inherit;text-decoration:none}
+  button,input,select{font:inherit}
+  button{cursor:pointer}
+  .topbar{position:sticky;top:0;z-index:50;height:60px;background:rgba(18,20,27,.95);border-bottom:1px solid var(--line);backdrop-filter:blur(10px)}
+  .top-inner{max-width:1180px;margin:auto;height:100%;padding:0 20px;display:flex;align-items:center;gap:14px}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.4px}
+  .brand svg{width:26px;height:26px;color:var(--green)}
+  .nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+  .nav a{padding:7px 12px;border-radius:999px;color:var(--muted);font-size:12px;font-weight:600}
+  .nav a:hover,.nav a.active{background:rgba(15,224,127,.12);color:var(--green)}
+  .tag{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--green);font-weight:800}
+  main{max-width:1180px;margin:auto;padding:28px 20px 70px}
+  .hero h1{font-size:30px;line-height:1.15;margin:8px 0 6px;letter-spacing:-1px}
+  .hero p{margin:0;color:var(--muted);max-width:680px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:26px;align-items:start}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}.nav{display:none}.hero h1{font-size:24px}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  .card h2{font-size:17px;margin:0 0 4px}
+  .card .sub{font-size:12px;color:var(--muted);margin:0 0 16px}
+  .fields{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .field label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}
+  .field input,.field select{width:100%;background:#11141b;border:1px solid var(--line);border-radius:9px;padding:9px 10px;color:var(--text);outline:0}
+  .field input:focus,.field select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(15,224,127,.10)}
+  .full{grid-column:1/-1}
+  .result{margin-top:14px;background:#0d1512;border:1px solid #1c4935;border-radius:11px;padding:14px}
+  .result .big{font-size:26px;font-weight:800;color:var(--green);letter-spacing:-.5px}
+  .result .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+  .row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
+  .row:last-child{border-bottom:0}
+  .row b{font-variant-numeric:tabular-nums}
+  .up{color:var(--green)!important}.down{color:var(--red)!important}.warn{color:var(--amber)!important}
+  .methods{margin-top:10px}
+  .pill{font-size:10px;padding:2px 7px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+  th{text-align:left;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.6px;padding:7px 6px;border-bottom:1px solid var(--line)}
+  td{padding:7px 6px;border-bottom:1px solid var(--line)}
+  .btn{border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:8px;padding:7px 10px;font-size:11px;font-weight:700}
+  .btn:hover{border-color:var(--green);color:var(--green)}
+  .btn.primary{background:var(--green);color:#042514;border-color:var(--green);width:100%;margin-top:10px}
+  .mini{display:flex;gap:7px;align-items:center;margin-top:8px}
+  .mini input{flex:1;min-width:0;background:#11141b;border:1px solid var(--line);border-radius:8px;padding:7px 9px;color:var(--text)}
+  .note{font-size:10px;color:var(--muted);margin-top:10px;line-height:1.6}
+  .disclaimer{margin-top:30px;padding:14px;border:1px dashed var(--line);border-radius:10px;font-size:11px;color:var(--muted)}
+  .status{font-size:11px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="top-inner">
+  <a href="#/" class="brand">
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 25h22"/><path d="M8 21v-5M15 21v-9M22 21v-13" opacity=".55"/><path d="m6 15 7-5 6 3 7-8"/></svg>
+    <span>Value Radar</span>
+  </a>
+  <nav class="nav">
+    <a href="#/calc" class="active">Calculadoras</a>
+    <a href="#/analistas">Analistas</a>
+    <a href="#/relatorios">Relatórios</a>
+    <a href="#/oportunidades">Oportunidades</a>
+  </nav>
+</div></header>
+
+<main>
+  <div class="hero">
+    <span class="tag">esboço v0.1</span>
+    <h1>Preço justo não é um número. É um ensemble.</h1>
+    <p>Combine Graham, Gordon, múltiplos e o consenso de grandes casas de análise. Ajuste as premissas e veja cada método reagir em tempo real.</p>
+  </div>
+
+  <div class="grid">
+    <!-- Ensemble -->
+    <section class="card full" id="calc">
+      <h2>Calculadora de preço justo</h2>
+      <p class="sub">Preencha os fundamentos. Métodos não aplicáveis são ignorados automaticamente.</p>
+      <div class="fields">
+        <div class="field"><label>Preço atual (R$)</label><input id="price" type="number" value="38.42" step="0.01"></div>
+        <div class="field"><label>LPA — lucro por ação (R$)</label><input id="lpa" type="number" value="4.20" step="0.01"></div>
+        <div class="field"><label>VPA — valor patrimonial (R$)</label><input id="vpa" type="number" value="18.50" step="0.01"></div>
+        <div class="field"><label>Dividend yield (%)</label><input id="dy" type="number" value="7.8" step="0.1"></div>
+        <div class="field"><label>Taxa de desconto r (% a.a.)</label><input id="rate" type="number" value="12" step="0.5"></div>
+        <div class="field"><label>Crescimento g (% a.a.)</label><input id="growth" type="number" value="4" step="0.5"></div>
+        <div class="field"><label>P/L justo do setor (x)</label><input id="pl" type="number" value="10" step="0.5"></div>
+        <div class="field"><label>P/VPA justo do setor (x)</label><input id="pvpa" type="number" value="1.3" step="0.1"></div>
+      </div>
+      <div class="result">
+        <div class="lbl">Preço justo — faixa combinada</div>
+        <div class="big" id="fairValue">R$ —</div>
+        <div id="fairUp" class="status"></div>
+      </div>
+      <div class="methods" id="methodRows"></div>
+      <p class="note">Pesos: Graham 15% · Gordon 25% · Graham Growth 10% · P/L 10% · P/VPA 20% · Consenso 20% (quando disponível). A faixa usa ±15% em torno do valor base.</p>
+    </section>
+
+    <!-- Gordon -->
+    <section class="card">
+      <h2>DDM / Gordon</h2>
+      <p class="sub">Ideal para bancos, seguradoras e empresas de alto payout.</p>
+      <div class="fields">
+        <div class="field"><label>Dividendo esperado D1 (R$)</label><input id="gDiv" type="number" value="3.00" step="0.01"></div>
+        <div class="field"><label>r (%)</label><input id="gRate" type="number" value="12" step="0.5"></div>
+        <div class="field"><label>g (%)</label><input id="gGrowth" type="number" value="4" step="0.5"></div>
+        <div class="field"><label>Preço (R$)</label><input id="gPrice" type="number" value="38.42" step="0.01"></div>
+      </div>
+      <div class="result"><div class="lbl">Valor intrínseco</div><div class="big" id="gordonResult">R$ —</div><div id="gordonUp" class="status"></div></div>
+      <div id="gordonSens"></div>
+    </section>
+
+    <!-- DCF -->
+    <section class="card">
+      <h2>DCF com cenários</h2>
+      <p class="sub">Fluxo de caixa livre, WACC e valor terminal.</p>
+      <div class="fields">
+        <div class="field"><label>FCF base (R$ mi)</label><input id="dFcf" type="number" value="1000" step="10"></div>
+        <div class="field"><label>Crescimento 5a (%)</label><input id="dGrowth" type="number" value="8" step="0.5"></div>
+        <div class="field"><label>WACC (%)</label><input id="dWacc" type="number" value="14" step="0.5"></div>
+        <div class="field"><label>Cresc. terminal (%)</label><input id="dTerminal" type="number" value="3" step="0.5"></div>
+        <div class="field"><label>Ações (mi)</label><input id="dShares" type="number" value="500" step="10"></div>
+        <div class="field"><label>Dívida líquida (R$ mi)</label><input id="dDebt" type="number" value="500" step="10"></div>
+      </div>
+      <div class="result"><div class="lbl">Valor por ação</div><div class="big" id="dcfResult">R$ —</div><div id="dcfCenarios" class="status"></div></div>
+    </section>
+
+    <!-- Consenso -->
+    <section class="card full" id="analistas">
+      <h2>Consenso de analistas</h2>
+      <p class="sub">Mediana é o número principal; dispersão e idade definem se é consenso ou só opiniões.</p>
+      <table>
+        <thead><tr><th>Casa</th><th>Alvo (R$)</th><th>Recomendação</th><th>Data</th><th></th></tr></thead>
+        <tbody id="targetRows"></tbody>
+      </table>
+      <div class="mini">
+        <input id="newHouse" placeholder="Casa (ex.: BTG Pactual)">
+        <input id="newTarget" type="number" placeholder="Alvo" step="0.01" style="max-width:110px">
+        <input id="newDate" type="date">
+        <button class="btn" id="addTarget">Adicionar</button>
+      </div>
+      <div class="result"><div class="lbl">Alvo mediano de consenso</div><div class="big" id="consensusResult">R$ —</div><div id="consensusInfo" class="status"></div></div>
+    </section>
+
+    <!-- Macro -->
+    <section class="card full" id="relatorios">
+      <h2>Indicadores macro e custo de capital</h2>
+      <p class="sub">SELIC e IPCA definem a taxa real; IBOV e CDI são o benchmark.</p>
+      <div class="fields">
+        <div class="field"><label>SELIC (%)</label><input id="mSelic" type="number" value="13.75" step="0.25"></div>
+        <div class="field"><label>IPCA 12m (%)</label><input id="mIpca" type="number" value="4.63" step="0.1"></div>
+        <div class="field"><label>CDI (%)</label><input id="mCdi" type="number" value="13.15" step="0.25"></div>
+        <div class="field"><label>IBOV (pontos)</label><input id="mIbov" type="number" value="166376" step="1"></div>
+        <div class="field"><label>Beta da ação (β)</label><input id="mBeta" type="number" value="1" step="0.1"></div>
+        <div class="field"><label>ERP Brasil (%)</label><input id="mErp" type="number" value="7.47" step="0.1"></div>
+        <div class="field"><label>Dívida / (D+E) (%)</label><input id="mDebt" type="number" value="30" step="1"></div>
+        <div class="field"><label>Spread sobre CDI (%)</label><input id="mSpread" type="number" value="2" step="0.5"></div>
+        <div class="field"><label>Alíquota de IR (%)</label><input id="mTax" type="number" value="34" step="1"></div>
+      </div>
+      <div id="macroInfo"></div>
+
+      <div style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px">
+        <h2>Diagnóstico do relatório — bancos</h2>
+        <p class="sub">Preencha os indicadores do trimestre e do anterior. O app cruza crescimento com qualidade de crédito e capital.</p>
+        <div class="fields">
+          <div class="field"><label>Crescimento da receita (%)</label><input id="rRevenue" type="number" value="2.2" step="0.1"></div>
+          <div class="field"><label>Crescimento da carteira (%)</label><input id="rLoan" type="number" value="2.2" step="0.1"></div>
+          <div class="field"><label>NPL &gt;90d atual (%)</label><input id="rNpl" type="number" value="6.08" step="0.01"></div>
+          <div class="field"><label>NPL &gt;90d anterior (%)</label><input id="rNplPrev" type="number" value="4.51" step="0.01"></div>
+          <div class="field"><label>Cobertura atual (%)</label><input id="rCov" type="number" value="138" step="1"></div>
+          <div class="field"><label>Cobertura anterior (%)</label><input id="rCovPrev" type="number" value="148" step="1"></div>
+          <div class="field"><label>Custo de crédito (%)</label><input id="rCost" type="number" value="7.14" step="0.1"></div>
+          <div class="field"><label>NIM reportado (%)</label><input id="rNim" type="number" value="8.8" step="0.1"></div>
+          <div class="field"><label>NIM pós-risco (%)</label><input id="rNimRisk" type="number" value="5.2" step="0.1"></div>
+          <div class="field"><label>CET1 atual (%)</label><input id="rCet1" type="number" value="10.80" step="0.01"></div>
+          <div class="field"><label>CET1 anterior (%)</label><input id="rCet1Prev" type="number" value="11.16" step="0.01"></div>
+          <div class="field"><label>Resultado antes do imposto (R$ mi)</label><input id="rPretax" type="number" value="-832" step="1"></div>
+          <div class="field"><label>Lucro líquido (R$ mi)</label><input id="rNet" type="number" value="1270" step="1"></div>
+          <div class="field" style="display:flex;align-items:flex-end;gap:8px">
+            <label style="margin:0"><input id="rGuidance" type="checkbox" checked>Guidance cortado</label>
+            <label style="margin:0"><input id="rRestruct" type="checkbox" checked>Em reestruturação</label>
+          </div>
+        </div>
+        <button class="btn primary" id="runDiagnosis">Analisar relatório</button>
+        <div id="diagnosisOut"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:18px" id="oportunidades">
+    <h2>Oportunidades (em construção)</h2>
+    <p class="sub">Aqui entrará o ranking com filtros por setor, dívida, ROE, desconto mínimo e número de casas cobrindo.</p>
+  </section>
+
+  <div class="disclaimer">
+    <b>Aviso:</b> este é um esboço educacional. Números e premissas são ilustrativos e não representam recomendação de investimento. Consulte sempre as demonstrações oficiais e o formulário de referência na CVM.
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const money = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const num = (id) => Number($('#'+id).value) || 0;
+const pct = v => `${v>0?'+':''}${v.toFixed(2).replace('.',',')}%`;
+
+function graham(lpa,vpa){
+  if(lpa<=0||vpa<=0) return null;
+  return Math.sqrt(22.5*lpa*vpa);
+}
+function gordon(div,r,g){
+  if(div<=0||r<=g) return null;
+  return div/(r-g);
+}
+function dcf(fcf,g,wacc,tg,shares,debt){
+  if(shares<=0||wacc<=tg) return null;
+  let pv=0, flow=fcf;
+  for(let i=1;i<=5;i++){ flow*=(1+g); pv+=flow/Math.pow(1+wacc,i) }
+  const tv=flow*(1+tg)/(wacc-tg);
+  pv+=tv/Math.pow(1+wacc,5);
+  return (pv-debt)/shares;
+}
+function fmtRow(name,value,weight,price){
+  if(value==null||value<=0||!isFinite(value)) return '';
+  const up=price?(value/price-1)*100:0;
+  return `<div class="row"><span>${name} <span class="pill">${Math.round(weight*100)}%</span></span>
+    <b>${money(value)} <span class="${up>=0?'up':'down'}">${pct(up)}</span></b></div>`;
+}
+function calcFair(){
+  const price=num('price'), lpa=num('lpa'), vpa=num('vpa'), dy=num('dy')/100;
+  const r=num('rate')/100, g=num('growth')/100, pl=num('pl'), pvpa=num('pvpa');
+  const div=price*dy;
+  const vals=[
+    ['Graham Number',graham(lpa,vpa),.15],
+    ['Gordon (DDM)',gordon(div,r,g),.25],
+    ['Graham Growth',lpa>0&&num('rate')>0?lpa*(8.5+2*num('growth'))*4.4/num('rate'):null,.10],
+    ['P/L normalizado',lpa*pl,.10],
+    ['P/VPA justo',vpa*pvpa,.20],
+    ['Consenso de analistas',consensusMedian,.20]
+  ];
+  let sum=0,wsum=0;
+  vals.forEach(([n,v,w])=>{ if(v&&v>0&&isFinite(v)){sum+=v*w;wsum+=w} });
+  const base=wsum?sum/wsum:0;
+  $('#fairValue').textContent=base?money(base):'R$ —';
+  $('#fairUp').innerHTML=base?`Faixa: ${money(base*.85)} a ${money(base*1.15)} · potencial ${pct((base/price-1)*100)}`:'Preencha os campos para calcular.';
+  $('#methodRows').innerHTML=vals.map(([n,v,w])=>fmtRow(n,v,w,price)).join('');
+}
+function calcGordon(){
+  const div=num('gDiv'), r=num('gRate')/100, g=num('gGrowth')/100, price=num('gPrice');
+  const v=gordon(div,r,g);
+  $('#gordonResult').textContent=v?money(v):'— (r ≤ g ou dividendo zero)';
+  $('#gordonUp').textContent=v?`Potencial: ${pct((v/price-1)*100)}`:'Ajuste r para ser maior que g.';
+  let html='<table><thead><tr><th>r \\ g</th><th>'+(g-0.01)*100+'%</th><th>'+g*100+'%</th><th>'+(g+0.01)*100+'%</th></tr></thead><tbody>';
+  [r-0.02,r,r+0.02].forEach(rr=>{
+    html+='<tr><th>'+(rr*100).toFixed(1)+'%</th>';
+    [g-0.01,g,g+0.01].forEach(gg=>{
+      const vv=gordon(div,rr,gg);
+      html+=`<td>${vv?money(vv):'—'}</td>`;
+    });
+    html+='</tr>';
+  });
+  $('#gordonSens').innerHTML=html+'</tbody></table>';
+}
+function calcDcf(){
+  const fcf=num('dFcf'), g=num('dGrowth')/100, w=num('dWacc')/100, tg=num('dTerminal')/100;
+  const shares=num('dShares'), debt=num('dDebt');
+  const base=dcf(fcf,g,w,tg,shares,debt);
+  const bear=dcf(fcf*0.85,Math.max(0,g-0.03),w+0.02,Math.max(0,tg-0.01),shares,debt);
+  const bull=dcf(fcf*1.15,g+0.03,Math.max(w-0.02,tg+0.01),tg+0.01,shares,debt);
+  $('#dcfResult').textContent=base?money(base):'— (WACC ≤ g terminal)';
+  $('#dcfCenarios').innerHTML=base?`Bear ${bear?money(bear):'—'} · Base ${money(base)} · Bull ${bull?money(bull):'—'}`:'Ajuste os parâmetros.';
+}
+let targets=[
+  {house:'BTG Pactual',target:45,date:'2026-11-20'},
+  {house:'XP Investimentos',target:42,date:'2026-11-18'},
+  {house:'Itaú BBA',target:40,date:'2026-11-10'},
+  {house:'Morgan Stanley',target:60,date:'2026-10-15'}
+];
+let consensusMedian=0;
+function renderTargets(){
+  $('#targetRows').innerHTML=targets.map((t,i)=>`<tr><td>${t.house}</td><td>${money(t.target)}</td><td><span class="pill">—</span></td><td>${t.date}</td><td><button class="btn" onclick="removeTarget(${i})">✕</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">Nenhum alvo.</td></tr>';
+  calcConsensus(); calcFair();
+}
+window.removeTarget=i=>{ targets.splice(i,1); renderTargets() };
+function calcConsensus(){
+  if(!targets.length){ consensusMedian=0; $('#consensusResult').textContent='R$ —'; $('#consensusInfo').textContent=''; return }
+  const vals=targets.map(t=>t.target).sort((a,b)=>a-b);
+  const mid=Math.floor(vals.length/2);
+  consensusMedian=vals.length%2?vals[mid]:(vals[mid-1]+vals[mid])/2;
+  const mean=vals.reduce((s,v)=>s+v,0)/vals.length;
+  const sd=Math.sqrt(vals.reduce((s,v)=>s+(v-mean)**2,0)/vals.length);
+  const cv=mean?sd/mean:0;
+  const price=num('price');
+  $('#consensusResult').textContent=money(consensusMedian);
+  $('#consensusInfo').innerHTML=`${vals.length} casas · média ${money(mean)} · amplitude ${money(vals[0])}–${money(vals[vals.length-1])} · CV ${(cv*100).toFixed(1)}% · ${vals.length>=3&&cv<.3?'<span class="up">consenso</span>':'<span class="warn">opiniões divergentes</span>'} · potencial ${pct((consensusMedian/price-1)*100)}`;
+}
+function calcMacro(){
+  const selic=num('mSelic'), ipca=num('mIpca'), cdi=num('mCdi'), ibov=num('mIbov');
+  const beta=num('mBeta'), erp=num('mErp'), wd=num('mDebt')/100, spread=num('mSpread'), tax=num('mTax')/100;
+  const real=selic-ipca, excess=cdi-ipca;
+  const rfNom=((1+real/100)*(1+ipca/100)-1)*100;
+  const re=rfNom+beta*erp;
+  const rd=cdi+spread;
+  const wacc=(1-wd)*re+wd*rd*(1-tax);
+  $('#macroInfo').innerHTML=`<div class="row"><span>Taxa real (SELIC − IPCA)</span><b class="${real>0?'up':'down'}">${real.toFixed(2)}%</b></div>
+    <div class="row"><span>Taxa nominal equivalente</span><b>${rfNom.toFixed(2)}%</b></div>
+    <div class="row"><span>Custo do equity r_e = rf + β·ERP</span><b class="up">${re.toFixed(2)}%</b></div>
+    <div class="row"><span>Custo da dívida (CDI + spread)</span><b>${rd.toFixed(2)}%</b></div>
+    <div class="row"><span>WACC estimado</span><b>${wacc.toFixed(2)}%</b></div>
+    <div class="row"><span>CDI real / IBOV</span><b>${excess.toFixed(2)}% · ${ibov.toLocaleString('pt-BR')} pts</b></div>
+    <p class="note">ERP Brasil de referência ≈ 7,47% (Damodaran, jan/2026). Não some risco-país novamente se o beta foi estimado contra o Ibovespa. Use WACC para FCFF e r_e para DDM/FCFE; se o fluxo for real, desconte pela taxa real.</p>`;
+}
+['price','lpa','vpa','dy','rate','growth','pl','pvpa'].forEach(id=>$('#'+id).addEventListener('input',calcFair));
+['gDiv','gRate','gGrowth','gPrice'].forEach(id=>$('#'+id).addEventListener('input',calcGordon));
+['dFcf','dGrowth','dWacc','dTerminal','dShares','dDebt'].forEach(id=>$('#'+id).addEventListener('input',calcDcf));
+['mSelic','mIpca','mCdi','mIbov','mBeta','mErp','mDebt','mSpread','mTax'].forEach(id=>$('#'+id).addEventListener('input',calcMacro));
+$('#addTarget').onclick=()=>{
+  const house=$('#newHouse').value.trim(), target=Number($('#newTarget').value);
+  if(!house||!target||target<=0) return;
+  targets.push({house,target,date:$('#newDate').value||new Date().toISOString().slice(0,10)});
+  $('#newHouse').value='';$('#newTarget').value='';
+  renderTargets();
+};
+function diagnoseReport(){
+  const v=id=>num(id), npl=v('rNpl'), nplPrev=v('rNplPrev');
+  const dnpl=npl-nplPrev, cov=v('rCov'), covPrev=v('rCovPrev'), dcov=cov-covPrev;
+  const cet1=v('rCet1'), cet1Prev=v('rCet1Prev'), dcet1=cet1-cet1Prev;
+  const rev=v('rRevenue'), loan=v('rLoan'), cost=v('rCost'), nim=v('rNim'), nimRisk=v('rNimRisk');
+  const pretax=v('rPretax'), net=v('rNet');
+  const guidance=$('#rGuidance').checked, restruct=$('#rRestruct').checked;
+  const s=[];
+  const add=(label,detail,sev,pts)=>s.push({label,detail,sev,pts});
+  if(dnpl>.5) add('Inadimplência piorando',`NPL >90d subiu ${dnpl.toFixed(2)} p.p. (${nplPrev}% → ${npl}%).`,'critical',-15);
+  if(dcov<0&&dnpl>0) add('Colchão de provisões encolhendo',`Cobertura caiu ${Math.abs(dcov).toFixed(0)} p.p. (${covPrev}% → ${cov}%) com NPL em alta.`,'critical',-12);
+  if((rev>0||loan>0)&&dnpl>.5) add('Crescimento comprado a risco de crédito','Receita/carteira cresceram, mas a qualidade piorou.','critical',-15);
+  if(nimRisk>0&&nimRisk<nim) add('NIM pós-risco abaixo do reportado',`Reportado ${nim}% · ajustado ${nimRisk}%.`,'warning',-8);
+  if(cost>nim*.6&&nim>0) add('Custo de crédito consome a margem',`Custo ${cost}% vs. NIM ${nim}%.`,'critical',-12);
+  if(dcet1<-.3) add('Capital regulatório sob pressão',`CET1 recuou ${Math.abs(dcet1).toFixed(2)} p.p. (${cet1Prev}% → ${cet1}%).`,'warning',-10);
+  if(guidance) add('Guidance revisado para baixo','Administração reduziu projeções.','warning',-10);
+  if(pretax<0&&net>0) add('Lucro dependente de imposto/ganho não operacional','Pré-imposto negativo, lucro líquido positivo.','critical',-15);
+  if(restruct) add('Reestruturação em andamento','Exigir explicação coerente dos números.','info',0);
+  if(dnpl<-.2&&dcov>0) add('Qualidade da carteira melhorou','NPL caiu e cobertura subiu.','info',8);
+  if(dcet1>.2) add('Capital regulatório fortalecido',`CET1 subiu ${dcet1.toFixed(2)} p.p.`,'info',5);
+  const hasCritical=s.some(x=>x.sev==='critical');
+  if(rev>0&&!hasCritical) add('Crescimento sem sinais críticos','Receita cresceu sem deterioração relevante.','info',5);
+  const score=Math.max(0,Math.min(100,50+s.reduce((a,x)=>a+x.pts,0)));
+  const verdict=score>=65?'bom':(score>=45?'atenção':'ruim');
+  const improved=s.filter(x=>x.pts>0).map(x=>x.label), worsened=s.filter(x=>x.pts<0).map(x=>x.label);
+  $('#diagnosisOut').innerHTML=`<div class="result"><div class="lbl">Saúde do relatório</div>
+    <div class="big ${verdict==='ruim'?'down':verdict==='bom'?'up':'warn'}">${score}/100 · ${verdict}</div>
+    <div class="status">${worsened.length?worsened.length+' sinal(is) de piora': 'Sem sinais críticos'}</div></div>
+    <div class="methods">${s.map(x=>`<div class="row"><span class="${x.sev==='critical'?'down':x.sev==='warning'?'warn':'up'}">${x.label}</span><b>${x.detail}</b></div>`).join('')}</div>
+    <p class="note"><b>Melhorou:</b> ${improved.join(', ')||'nada relevante'}. <b>Observar:</b> cobertura, NPL inicial, CET1 e novas revisões de guidance.</p>`;
+}
+$('#runDiagnosis').onclick=diagnoseReport;
+$('#newDate').value=new Date().toISOString().slice(0,10);
+renderTargets(); calcGordon(); calcDcf(); calcMacro(); calcFair(); diagnoseReport();
+</script>
+</body>
+</html>
