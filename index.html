@@ -95,6 +95,10 @@
         <div class="field"><label>Crescimento g (% a.a.)</label><input id="growth" type="number" value="4" step="0.5"></div>
         <div class="field"><label>P/L justo do setor (x)</label><input id="pl" type="number" value="10" step="0.5"></div>
         <div class="field"><label>P/VPA justo do setor (x)</label><input id="pvpa" type="number" value="1.3" step="0.1"></div>
+        <div class="field"><label>EBITDA (R$ mi)</label><input id="eEbitda" type="number" value="0" step="1"></div>
+        <div class="field"><label>Dívida líquida (R$ mi)</label><input id="eDebt" type="number" value="0" step="1"></div>
+        <div class="field"><label>EV/EBITDA justo (x)</label><input id="eMultiple" type="number" value="6" step="0.5"></div>
+        <div class="field"><label>Ações (mi)</label><input id="eShares" type="number" value="0" step="1"></div>
       </div>
       <div class="result">
         <div class="lbl">Preço justo — faixa combinada</div>
@@ -102,7 +106,7 @@
         <div id="fairUp" class="status"></div>
       </div>
       <div class="methods" id="methodRows"></div>
-      <p class="note">Pesos: Graham 15% · Gordon 25% · Graham Growth 10% · P/L 10% · P/VPA 20% · Consenso 20% (quando disponível). A faixa usa ±15% em torno do valor base.</p>
+      <p class="note">Modelos são combinados por peso e depois misturados 60/40 com o consenso de analistas (quando disponível). Métodos inválidos são ignorados. Sensibilidade: LPA ±10%, r ±2 p.p. e g ±1 p.p.</p>
     </section>
 
     <!-- Gordon -->
@@ -146,6 +150,9 @@
         <input id="newHouse" placeholder="Casa (ex.: BTG Pactual)">
         <input id="newTarget" type="number" placeholder="Alvo" step="0.01" style="max-width:110px">
         <input id="newDate" type="date">
+        <select id="newRec" style="max-width:120px;background:#11141b;border:1px solid var(--line);border-radius:8px;padding:7px;color:var(--text)">
+          <option value="Compra">Compra</option><option value="Neutro">Neutro</option><option value="Venda">Venda</option>
+        </select>
         <button class="btn" id="addTarget">Adicionar</button>
       </div>
       <div class="result"><div class="lbl">Alvo mediano de consenso</div><div class="big" id="consensusResult">R$ —</div><div id="consensusInfo" class="status"></div></div>
@@ -208,9 +215,13 @@
 
 <script>
 const $ = s => document.querySelector(s);
-const money = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const num = (id) => Number($('#'+id).value) || 0;
-const pct = v => `${v>0?'+':''}${v.toFixed(2).replace('.',',')}%`;
+const $$ = s => [...document.querySelectorAll(s)];
+const money = v => Number.isFinite(v) ? v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}) : '—';
+const val = id => { const s=$('#'+id).value.trim(); return s===''?NaN:Number(s) };
+const num = id => { const v=val(id); return Number.isFinite(v)?v:0 };
+const finite = v => typeof v==='number' && Number.isFinite(v);
+const pct = v => finite(v) ? `${v>0?'+':''}${v.toFixed(2).replace('.',',')}%` : '—';
+const upside = (value,price) => finite(value)&&finite(price)&&price>0 ? (value/price-1)*100 : null;
 
 function graham(lpa,vpa){
   if(lpa<=0||vpa<=0) return null;
@@ -221,7 +232,8 @@ function gordon(div,r,g){
   return div/(r-g);
 }
 function dcf(fcf,g,wacc,tg,shares,debt){
-  if(shares<=0||wacc<=tg) return null;
+  if(![fcf,g,wacc,tg,shares,debt].every(finite)) return null;
+  if(shares<=0||wacc<=tg||wacc===-1||wacc<-1) return null;
   let pv=0, flow=fcf;
   for(let i=1;i<=5;i++){ flow*=(1+g); pv+=flow/Math.pow(1+wacc,i) }
   const tv=flow*(1+tg)/(wacc-tg);
@@ -234,30 +246,59 @@ function fmtRow(name,value,weight,price){
   return `<div class="row"><span>${name} <span class="pill">${Math.round(weight*100)}%</span></span>
     <b>${money(value)} <span class="${up>=0?'up':'down'}">${pct(up)}</span></b></div>`;
 }
-function calcFair(){
-  const price=num('price'), lpa=num('lpa'), vpa=num('vpa'), dy=num('dy')/100;
-  const r=num('rate')/100, g=num('growth')/100, pl=num('pl'), pvpa=num('pvpa');
-  const div=price*dy;
-  const vals=[
-    ['Graham Number',graham(lpa,vpa),.15],
-    ['Gordon (DDM)',gordon(div,r,g),.25],
-    ['Graham Growth',lpa>0&&num('rate')>0?lpa*(8.5+2*num('growth'))*4.4/num('rate'):null,.10],
-    ['P/L normalizado',lpa*pl,.10],
-    ['P/VPA justo',vpa*pvpa,.20],
-    ['Consenso de analistas',consensusMedian,.20]
-  ];
+function computeFair(o={}){
+  const get=id=>o[id]!==undefined?o[id]:num(id);
+  const price=get('price'), lpa=get('lpa'), vpa=get('vpa');
+  const ratePct=get('rate'), growthPct=get('growth');
+  const r=ratePct/100, g=growthPct/100, pl=get('pl'), pvpa=get('pvpa');
+  const div=price*(get('dy')/100);
+  const methods=[];
+  const add=(name,v,w)=>{ if(finite(v)&&v>0) methods.push({name,v,w}) };
+  add('Graham Number',lpa>0&&vpa>0?graham(lpa,vpa):null,.15);
+  add('Gordon (DDM)',div>0&&r>g?gordon(div*(1+g),r,g):null,.25);
+  add('Graham Growth',lpa>0&&ratePct>0?lpa*(8.5+2*growthPct)*4.4/ratePct:null,.10);
+  add('P/L normalizado',lpa>0&&pl>0?lpa*pl:null,.10);
+  add('P/VPA justo',vpa>0&&pvpa>0?vpa*pvpa:null,.20);
+  const ebitda=num('eEbitda'), debt=num('eDebt'), mult=num('eMultiple'), shares=num('eShares');
+  add('EV/EBITDA pares',ebitda>0&&mult>0&&shares>0?(ebitda*mult-debt)/shares:null,.10);
+  add('DCF 3 cenários',dcf(num('dFcf'),num('dGrowth')/100,num('dWacc')/100,num('dTerminal')/100,num('dShares'),num('dDebt')),.15);
   let sum=0,wsum=0;
-  vals.forEach(([n,v,w])=>{ if(v&&v>0&&isFinite(v)){sum+=v*w;wsum+=w} });
-  const base=wsum?sum/wsum:0;
-  $('#fairValue').textContent=base?money(base):'R$ —';
-  $('#fairUp').innerHTML=base?`Faixa: ${money(base*.85)} a ${money(base*1.15)} · potencial ${pct((base/price-1)*100)}`:'Preencha os campos para calcular.';
-  $('#methodRows').innerHTML=vals.map(([n,v,w])=>fmtRow(n,v,w,price)).join('');
+  methods.forEach(m=>{ if(finite(m.v)&&m.v>0){sum+=m.v*m.w;wsum+=m.w} });
+  const modelValue=wsum?sum/wsum:null;
+  const cons=consensusMedian>0?consensusMedian:null;
+  let base=modelValue;
+  if(modelValue&&cons) base=.6*modelValue+.4*cons;
+  return {base,modelValue,cons,methods,
+    divergence:modelValue&&cons?Math.abs(modelValue-cons)/modelValue:null};
+}
+function calcFair(){
+  const price=num('price'), res=computeFair();
+  $('#fairValue').textContent=money(res.base);
+  if(!finite(res.base)){
+    $('#fairUp').innerHTML='Preencha os campos para calcular.';
+    $('#methodRows').innerHTML=''; return;
+  }
+  let html=`<span>Faixa conservadora/base/otimista: ${money(res.base*.85)} / <b>${money(res.base)}</b> / ${money(res.base*1.15)}</span>
+    <span>· potencial ${pct(upside(res.base,price))}</span>`;
+  if(res.divergence!=null&&res.divergence>.25){
+    html+=` <span class="warn">· divergência models/analistas ${(res.divergence*100).toFixed(0)}%</span>`;
+  }
+  $('#fairUp').innerHTML=html;
+  const rows=res.methods.map(m=>fmtRow(m.name,m.v,m.w,price));
+  const lpa=num('lpa'), rate=num('rate'), growth=num('growth');
+  [['LPA −10%',computeFair({lpa:lpa*.9}).base],['LPA +10%',computeFair({lpa:lpa*1.1}).base],
+   ['r −2pp',computeFair({rate:Math.max(0,rate-2)}).base],['r +2pp',computeFair({rate:rate+2}).base],
+   ['g −1pp',computeFair({growth:Math.max(0,growth-1)}).base],['g +1pp',computeFair({growth:growth+1}).base]
+  ].forEach(([label,v])=>{
+    if(finite(v)) rows.push(`<div class="row"><span>Sensibilidade · ${label}</span><b>${money(v)}</b></div>`);
+  });
+  $('#methodRows').innerHTML=rows.join('');
 }
 function calcGordon(){
   const div=num('gDiv'), r=num('gRate')/100, g=num('gGrowth')/100, price=num('gPrice');
   const v=gordon(div,r,g);
-  $('#gordonResult').textContent=v?money(v):'— (r ≤ g ou dividendo zero)';
-  $('#gordonUp').textContent=v?`Potencial: ${pct((v/price-1)*100)}`:'Ajuste r para ser maior que g.';
+  $('#gordonResult').textContent=finite(v)?money(v):'— (r ≤ g ou dividendo zero)';
+  $('#gordonUp').textContent=finite(v)?`Potencial: ${pct(upside(v,price))}`:'Ajuste r para ser maior que g.';
   let html='<table><thead><tr><th>r \\ g</th><th>'+(g-0.01)*100+'%</th><th>'+g*100+'%</th><th>'+(g+0.01)*100+'%</th></tr></thead><tbody>';
   [r-0.02,r,r+0.02].forEach(rr=>{
     html+='<tr><th>'+(rr*100).toFixed(1)+'%</th>';
@@ -272,45 +313,71 @@ function calcGordon(){
 function calcDcf(){
   const fcf=num('dFcf'), g=num('dGrowth')/100, w=num('dWacc')/100, tg=num('dTerminal')/100;
   const shares=num('dShares'), debt=num('dDebt');
-  const base=dcf(fcf,g,w,tg,shares,debt);
-  const bear=dcf(fcf*0.85,Math.max(0,g-0.03),w+0.02,Math.max(0,tg-0.01),shares,debt);
-  const bull=dcf(fcf*1.15,g+0.03,Math.max(w-0.02,tg+0.01),tg+0.01,shares,debt);
-  $('#dcfResult').textContent=base?money(base):'— (WACC ≤ g terminal)';
-  $('#dcfCenarios').innerHTML=base?`Bear ${bear?money(bear):'—'} · Base ${money(base)} · Bull ${bull?money(bull):'—'}`:'Ajuste os parâmetros.';
+  const safe=(v)=>finite(v)?v:null;
+  const wBull=Math.max(w-0.02,tg+0.02), tgBull=tg+0.01;
+  const base=safe(dcf(fcf,g,w,tg,shares,debt));
+  const bear=safe(dcf(fcf*0.85,Math.max(0,g-0.03),w+0.02,Math.max(0,tg-0.01),shares,debt));
+  const bull=wBull>tgBull?safe(dcf(fcf*1.15,g+0.03,wBull,tgBull,shares,debt)):null;
+  $('#dcfResult').textContent=base!=null?money(base):'— (WACC inválido: use WACC > g terminal e ≠ −1)';
+  $('#dcfCenarios').innerHTML=base!=null?`Bear ${money(bear)} · Base ${money(base)} · Bull ${money(bull)}`:'Ajuste os parâmetros.';
 }
 let targets=[
-  {house:'BTG Pactual',target:45,date:'2026-11-20'},
-  {house:'XP Investimentos',target:42,date:'2026-11-18'},
-  {house:'Itaú BBA',target:40,date:'2026-11-10'},
-  {house:'Morgan Stanley',target:60,date:'2026-10-15'}
+  {house:'BTG Pactual',target:45,date:'2026-11-20',rec:'Compra'},
+  {house:'XP Investimentos',target:42,date:'2026-11-18',rec:'Compra'},
+  {house:'Itaú BBA',target:40,date:'2026-11-10',rec:'Neutro'},
+  {house:'Morgan Stanley',target:60,date:'2026-10-15',rec:'Compra'}
 ];
 let consensusMedian=0;
+const RATING_SCORE={Compra:1,'Outperform':1,'Overweight':1,Neutro:2,Hold:2,Venda:3,Underperform:3};
 function renderTargets(){
-  $('#targetRows').innerHTML=targets.map((t,i)=>`<tr><td>${t.house}</td><td>${money(t.target)}</td><td><span class="pill">—</span></td><td>${t.date}</td><td><button class="btn" onclick="removeTarget(${i})">✕</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">Nenhum alvo.</td></tr>';
+  $('#targetRows').innerHTML=targets.map((t,i)=>`<tr><td>${t.house}</td><td>${money(t.target)}</td>
+    <td><select data-rec="${i}" style="background:#11141b;border:1px solid var(--line);border-radius:6px;padding:3px;color:var(--text)">
+      ${['Compra','Neutro','Venda'].map(r=>`<option ${r===(t.rec||'Compra')?'selected':''}>${r}</option>`).join('')}</select></td>
+    <td>${t.date}</td><td><button class="btn" onclick="removeTarget(${i})">✕</button></td></tr>`).join('')||'<tr><td colspan="5" class="muted">Nenhum alvo.</td></tr>';
+  $$('#targetRows select[data-rec]').forEach(sel=>sel.onchange=()=>{ targets[Number(sel.dataset.rec)].rec=sel.value; calcConsensus() });
   calcConsensus(); calcFair();
 }
 window.removeTarget=i=>{ targets.splice(i,1); renderTargets() };
 function calcConsensus(){
   if(!targets.length){ consensusMedian=0; $('#consensusResult').textContent='R$ —'; $('#consensusInfo').textContent=''; return }
-  const vals=targets.map(t=>t.target).sort((a,b)=>a-b);
+  // dedupe por casa: mantém a revisão mais recente
+  const byHouse={};
+  targets.forEach(t=>{
+    const key=(t.house||'?').toLowerCase();
+    if(!byHouse[key]||String(t.date)>String(byHouse[key].date)) byHouse[key]=t;
+  });
+  const list=Object.values(byHouse);
+  const today=new Date();
+  list.forEach(t=>{
+    const age=Number.isFinite(new Date(t.date).getTime())?Math.max(0,(today-new Date(t.date))/86400000):180;
+    t.age=age; t.weight=Math.pow(.5,age/90);
+  });
+  const vals=list.map(t=>t.target).sort((a,b)=>a-b);
   const mid=Math.floor(vals.length/2);
   consensusMedian=vals.length%2?vals[mid]:(vals[mid-1]+vals[mid])/2;
   const mean=vals.reduce((s,v)=>s+v,0)/vals.length;
+  const wsum=list.reduce((s,t)=>s+t.weight,0);
+  const weighted=list.reduce((s,t)=>s+t.target*t.weight,0)/wsum;
   const sd=Math.sqrt(vals.reduce((s,v)=>s+(v-mean)**2,0)/vals.length);
   const cv=mean?sd/mean:0;
+  const ratings=list.reduce((acc,t)=>{const r=t.rec||'Compra';acc[r]=(acc[r]||0)+1;return acc},{});
+  const ratingText=Object.entries(ratings).map(([k,v])=>`${k} ${v}`).join(' · ');
   const price=num('price');
   $('#consensusResult').textContent=money(consensusMedian);
-  $('#consensusInfo').innerHTML=`${vals.length} casas · média ${money(mean)} · amplitude ${money(vals[0])}–${money(vals[vals.length-1])} · CV ${(cv*100).toFixed(1)}% · ${vals.length>=3&&cv<.3?'<span class="up">consenso</span>':'<span class="warn">opiniões divergentes</span>'} · potencial ${pct((consensusMedian/price-1)*100)}`;
+  $('#consensusInfo').innerHTML=`${list.length} casas · mediana ${money(consensusMedian)} · ponderada ${money(weighted)} · média ${money(mean)} · amplitude ${money(vals[0])}–${money(vals[vals.length-1])} · CV ${(cv*100).toFixed(1)}% · ${ratingText} · última revisão ${Math.round(Math.min(...list.map(t=>t.age)))}d · ${list.length>=3&&cv<.3?'<span class="up">consenso</span>':'<span class="warn">opiniões divergentes</span>'} · potencial ${pct(upside(consensusMedian,price))}`;
 }
 function calcMacro(){
   const selic=num('mSelic'), ipca=num('mIpca'), cdi=num('mCdi'), ibov=num('mIbov');
-  const beta=num('mBeta'), erp=num('mErp'), wd=num('mDebt')/100, spread=num('mSpread'), tax=num('mTax')/100;
-  const real=selic-ipca, excess=cdi-ipca;
-  const rfNom=((1+real/100)*(1+ipca/100)-1)*100;
+  const beta=num('mBeta'), erp=num('mErp'), spread=num('mSpread');
+  const wd=Math.max(0,Math.min(1,num('mDebt')/100));
+  const tax=Math.max(0,Math.min(1,num('mTax')/100));
+  const real=((1+selic/100)/(1+ipca/100)-1)*100;
+  const excess=((1+cdi/100)/(1+ipca/100)-1)*100;
+  const rfNom=selic;
   const re=rfNom+beta*erp;
   const rd=cdi+spread;
   const wacc=(1-wd)*re+wd*rd*(1-tax);
-  $('#macroInfo').innerHTML=`<div class="row"><span>Taxa real (SELIC − IPCA)</span><b class="${real>0?'up':'down'}">${real.toFixed(2)}%</b></div>
+  $('#macroInfo').innerHTML=`<div class="row"><span>Taxa real (Fisher: (1+SELIC)/(1+IPCA)−1)</span><b class="${real>0?'up':'down'}">${real.toFixed(2)}%</b></div>
     <div class="row"><span>Taxa nominal equivalente</span><b>${rfNom.toFixed(2)}%</b></div>
     <div class="row"><span>Custo do equity r_e = rf + β·ERP</span><b class="up">${re.toFixed(2)}%</b></div>
     <div class="row"><span>Custo da dívida (CDI + spread)</span><b>${rd.toFixed(2)}%</b></div>
@@ -318,14 +385,14 @@ function calcMacro(){
     <div class="row"><span>CDI real / IBOV</span><b>${excess.toFixed(2)}% · ${ibov.toLocaleString('pt-BR')} pts</b></div>
     <p class="note">ERP Brasil de referência ≈ 7,47% (Damodaran, jan/2026). Não some risco-país novamente se o beta foi estimado contra o Ibovespa. Use WACC para FCFF e r_e para DDM/FCFE; se o fluxo for real, desconte pela taxa real.</p>`;
 }
-['price','lpa','vpa','dy','rate','growth','pl','pvpa'].forEach(id=>$('#'+id).addEventListener('input',calcFair));
+['price','lpa','vpa','dy','rate','growth','pl','pvpa','eEbitda','eDebt','eMultiple','eShares'].forEach(id=>$('#'+id).addEventListener('input',()=>{calcFair();calcConsensus()}));
 ['gDiv','gRate','gGrowth','gPrice'].forEach(id=>$('#'+id).addEventListener('input',calcGordon));
 ['dFcf','dGrowth','dWacc','dTerminal','dShares','dDebt'].forEach(id=>$('#'+id).addEventListener('input',calcDcf));
 ['mSelic','mIpca','mCdi','mIbov','mBeta','mErp','mDebt','mSpread','mTax'].forEach(id=>$('#'+id).addEventListener('input',calcMacro));
 $('#addTarget').onclick=()=>{
   const house=$('#newHouse').value.trim(), target=Number($('#newTarget').value);
   if(!house||!target||target<=0) return;
-  targets.push({house,target,date:$('#newDate').value||new Date().toISOString().slice(0,10)});
+  targets.push({house,target,date:$('#newDate').value||new Date().toISOString().slice(0,10),rec:$('#newRec').value});
   $('#newHouse').value='';$('#newTarget').value='';
   renderTargets();
 };
