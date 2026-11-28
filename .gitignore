@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Dados e segredos
+data/
+*.db
+*.sqlite
+.env
+
+# Ambiente local
+.opencode/
+.DS_Store
+*.log
